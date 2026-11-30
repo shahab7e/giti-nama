@@ -34,7 +34,7 @@
       river: 'rgba(126,164,204,.26)', grat: 'rgba(216,180,108,.055)', tropic: 'rgba(216,180,108,.11)',
       seaInk: 'rgba(166,186,208,.36)', frame: 'rgba(216,180,108,.20)', vig: 'rgba(4,6,10,.36)',
       ink: '#f3efe6', sub: 'rgba(214,208,196,.74)', accent: '#5a8dee', gold: '#d8b46c',
-      fillAlpha: 0.44, iranAlpha: 0.62, borderAlpha: 0.56, dimAlpha: 0.16
+      fillAlpha: 0.44, iranAlpha: 0.62, borderAlpha: 0.56, dimAlpha: 0.4
     },
     light: {
       ocean1: '#e0dac7', ocean2: '#cdc4ab',
@@ -43,7 +43,7 @@
       river: 'rgba(68,98,120,.42)', grat: 'rgba(92,70,44,.11)', tropic: 'rgba(130,86,44,.20)',
       seaInk: 'rgba(66,56,42,.44)', frame: 'rgba(74,54,32,.32)', vig: 'rgba(94,72,42,.20)',
       ink: '#221a12', sub: 'rgba(66,52,38,.78)', accent: '#1d4496', gold: '#9e4228',
-      fillAlpha: 0.46, iranAlpha: 0.58, borderAlpha: 0.56, dimAlpha: 0.16
+      fillAlpha: 0.46, iranAlpha: 0.58, borderAlpha: 0.56, dimAlpha: 0.4
     }
   };
 
@@ -817,7 +817,12 @@
     const focusIds = new Set();
     if (focusPol) focusIds.add(focusPol.id);
     if (focusEmp) { focusIds.add(focusEmp.id); if (focusEmp.dom) focusEmp.dom.forEach(d => focusIds.add(d.id)); }
-    const hasFocus = focusIds.size > 0;
+    // Dim the rest only while a selected state is on this map. A selection kept after its state fell
+    // (Mamluks selected, then on to 1580) used to wash out the whole map with nothing lit.
+    const effPidOf = (ent, sy) => (ent.isIr && sy === 1960 && y >= 1979 ? 'iri' : ent.pid);
+    const onMap = (sy) => loadSnapshot(sy).some(ent => focusIds.has(effPidOf(ent, sy)));
+    const hasFocus = [...focusIds].some(id => { const p = TL.polityById[id]; return p && y >= p.s && y <= p.e; })
+      && (onMap(era.a) || onMap(era.b));
 
     // Unified region-filter check used identically by borders, labels and capitals!
     const isEntFilteredOut = (ent, effPid, lon, lat) => {
@@ -830,7 +835,7 @@
 
     const hoverEnt = MS.hover && MS.hover.type === 'hist' ? MS.hover.ent : null;
     const viewKey = [cv.width, cv.height, MS.lon.toFixed(5), MS.lat.toFixed(5), MS.zoom.toFixed(5), MS.dark,
-      hoverEnt ? hoverEnt.uid : '', [...focusIds].join(','), S.show ? [...S.show].join(',') : '*', y >= 1979].join('|');
+      hoverEnt ? hoverEnt.uid : '', [...focusIds].join(',') + (hasFocus ? '+' : ''), S.show ? [...S.show].join(',') : '*', y >= 1979].join('|');
 
     // Carve-out painter: ZERO overlapping border seams, ZERO double-tinting, and clean enclaves!
     const paintSnap = (g, sy, hits) => {
@@ -871,7 +876,7 @@
         g.globalAlpha = (ent.isIr ? T.iranAlpha : T.fillAlpha) * (filterDim && !isHover ? 0.06 : (dimmed ? T.dimAlpha : (isFocus || isHover ? 1.28 : 1)));
         g.fillStyle = col; g.fill();
 
-        const bAlpha = T.borderAlpha * (filterDim && !isHover ? 0.08 : (dimmed ? 0.20 : 1));
+        const bAlpha = T.borderAlpha * (filterDim && !isHover ? 0.08 : (dimmed ? 0.45 : 1));
         if (!dimmed && curSmooth > 0.05) {
           g.globalAlpha = bAlpha * (ent.isIr ? 0.34 : 0.22) * curSmooth;
           g.strokeStyle = ent.isIr ? (MS.dark ? '#d8b46c' : '#1d4496') : col;
@@ -1178,7 +1183,7 @@
         seenNames.add(effFa);
 
         ctx.save();
-        ctx.globalAlpha = (hasFocus && !isFoc && !isHov ? 0.28 : 1) * alpha;
+        ctx.globalAlpha = (hasFocus && !isFoc && !isHov ? 0.5 : 1) * alpha;
         ctx.fillStyle = ent.isIr ? (MS.dark ? '#f5dca0' : '#163578') : T.ink;
         if (MS.dark) { ctx.shadowColor = 'rgba(0,0,0,.9)'; ctx.shadowBlur = 8; }
         else { ctx.shadowColor = 'rgba(255,255,255,.92)'; ctx.shadowBlur = 5; }
