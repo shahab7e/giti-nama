@@ -261,8 +261,14 @@ button,input{font:inherit;color:inherit}
 .feat-d{font-size:12px;line-height:1.72;color:var(--ink2);margin:6px 0 0}
 .feat-meta{margin-top:7px;padding-top:6px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 14px;font-size:11px;color:var(--muted)}
 .feat-meta b{color:var(--ink)}
-.feat-cont{margin-top:8px;padding-top:7px;border-top:1px solid var(--line);font-size:11px;color:var(--ink2)}
-.feat-cont b{color:var(--gold);display:block;margin-bottom:3px}
+.feat-one{color:var(--ink)}
+.feat-more{margin-top:8px;border-top:1px solid var(--line)}
+.feat-more>summary{display:flex;align-items:center;gap:6px;padding:7px 0 2px;cursor:pointer;list-style:none;font-size:11.5px;font-weight:800;color:var(--gold)}
+.feat-more>summary::-webkit-details-marker{display:none}
+.feat-more>summary::after{content:'▾';transition:transform .2s}
+.feat-more[open]>summary::after{transform:rotate(180deg)}
+.feat-more>summary:focus-visible{border-radius:6px}
+.more-h{margin:9px 0 2px;font-size:10.5px;font-weight:800;color:var(--muted)}
 
 /* Live Top Powers Mini-Chart */
 .pow-box{margin:4px 0 10px;padding:9px 11px;border-radius:11px;background:var(--sunk);border:1px solid var(--line)}

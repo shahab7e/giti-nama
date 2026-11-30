@@ -21,12 +21,12 @@
       TL.regions.push(reg); TL.regionById[reg.id] = reg;
     });
   };
-  // row: [id, name, en, start, end, opts]  opts: {p:peak, a:approx(true|'s'|'e'), cap, d, k:kind, lv:1..3, c:color, sub:'iran-local'}
+  // row: [id, name, en, start, end, opts]  opts: {p:peak, a:approx(true|'s'|'e'), cap, d, m:long text, k:kind, lv:1..3, c:color, sub:'iran-local'}
   TL.addPolities = function (regionId, rows) {
     rows.forEach(row => {
       const [id, n, en, s, e0, o = {}] = row, e = endOf(e0);
       if (own(TL.polityById, id)) TL.errors.push('duplicate polity id: ' + id);
-      const p = { id, r: regionId, n, en, s, e, p: o.p, a: o.a || false, cap: o.cap || '', d: o.d || '',
+      const p = { id, r: regionId, n, en, s, e, p: o.p, a: o.a || false, cap: o.cap || '', d: o.d || '', m: o.m || '',
         k: o.k || 'state', lv: o.lv || 2, c: o.c || null, idx: 0, rulers: [] };
       TL.polities.push(p); TL.polityById[id] = p;
     });
@@ -35,7 +35,7 @@
   TL.addRulers = function (polityId, rows) {
     rows.forEach(row => {
       const [n, en, s, e0, o = {}] = row, e = endOf(e0);
-      const r = { pid: polityId, n, en, s, e, d: o.d || '', a: o.a || false, t: o.t || '' };
+      const r = { pid: polityId, n, en, s, e, d: o.d || '', m: o.m || '', a: o.a || false, t: o.t || '' };
       TL.rulers.push(r);
     });
   };
@@ -43,14 +43,14 @@
   TL.addEvents = function (regionId, rows) {
     rows.forEach(row => {
       const [y, n, o = {}] = row;
-      TL.events.push({ r: regionId, y, y2: o.y2, n, en: o.en || '', k: o.k || 'pol', d: o.d || '', w: o.w || 2, a: o.a || false });
+      TL.events.push({ r: regionId, y, y2: o.y2, n, en: o.en || '', k: o.k || 'pol', d: o.d || '', m: o.m || '', w: o.w || 2, a: o.a || false });
     });
   };
   // row: [name, en, born, died, kind, opts]  kind: poet|sci|phil|rel|art|pol|mil|exp ; opts: {d, a}
   TL.addPeople = function (regionId, rows) {
     rows.forEach(row => {
       const [n, en, b, dd, k, o = {}] = row;
-      TL.people.push({ r: regionId, n, en, s: b, e: endOf(dd), k: k || 'pol', d: o.d || '', a: o.a || false });
+      TL.people.push({ r: regionId, n, en, s: b, e: endOf(dd), k: k || 'pol', d: o.d || '', m: o.m || '', a: o.a || false });
     });
   };
   TL.extent = {};

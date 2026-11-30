@@ -28,7 +28,7 @@ for (const e of TL.events) {
   if (e.r === 'iran' && e.w === 3 && !e.d) warn.push(`event ${e.n} (${e.y}): major Iranian event with no description`);
 }
 // Persian text hygiene: Arabic ي/ك instead of Persian ی/ک, and stray tatweel (ـ)
-const textOf = (o) => [o.n, o.d, o.cap].filter(Boolean).join(' ');
+const textOf = (o) => [o.n, o.d, o.m, o.cap].filter(Boolean).join(' ');
 for (const o of [...TL.polities, ...TL.rulers, ...TL.events, ...TL.people]) {
   const t = textOf(o);
   if (/[يك]/.test(t)) warn.push(`Arabic ي/ك in: ${o.n}`);

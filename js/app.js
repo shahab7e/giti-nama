@@ -448,7 +448,12 @@
   let A = 0, B = 0;
   const reg = []; function register(it, type) { reg.push([it, type]); return reg.length - 1; }
   const closed = new Set();
-  $('pBody').addEventListener('toggle', (ev) => { const d = ev.target; if (d.dataset.sec) d.open ? closed.delete(d.dataset.sec) : closed.add(d.dataset.sec); }, true);
+  let moreOpen = false; // the card's «بیشتر بدانید» stays as the user left it when the panel is rebuilt
+  $('pBody').addEventListener('toggle', (ev) => {
+    const d = ev.target;
+    if (d.classList.contains('feat-more')) moreOpen = d.open;
+    else if (d.dataset.sec) d.open ? closed.delete(d.dataset.sec) : closed.add(d.dataset.sec);
+  }, true);
 
   function rowHTML(it, type, label, yy) {
     const id = register(it, type);
@@ -472,6 +477,64 @@
       `<div class="sub"><b class="tag"${tagC ? ` style="color:${tagC}"` : ''}>${esc(tag)}</b>${sub ? ' · ' + esc(sub) : ''}</div></div></div>`;
   }
 
+  const regN = (r) => (TL.regionById[r] || {}).n || '';
+  const durTxt = (s, e) => { const n = TL.duration(s, Math.min(e, TL.NOW)); return n < 1 ? 'کمتر از یک سال' : TL.fa(n) + ' سال'; };
+  // the first sentence of d is the card's one line; the rest waits under «بیشتر بدانید»
+  const splitD = (d) => { const m = d.match(/\.\s/); return m ? [d.slice(0, m.index + 1), d.slice(m.index + 2).trim()] : [d, '']; };
+  // an item with no d still gets one line, built from its own fields
+  function autoLine(it, type) {
+    const now = it.e >= TL.NOW;
+    if (type === 'polity') return `${it.k === 'culture' ? 'فرهنگ و تمدنی' : it.dom ? 'امپراتوری‌ای' : 'حکومتی'} در ${regN(it.r)} که ${now ? 'از ' + TL.yearShort(it.s) + ' برپاست' : durTxt(it.s, it.e) + ' پایید'}.`;
+    if (type === 'ruler') return `از فرمانروایان «${(TL.polityById[it.pid] || {}).n || ''}»${it.t ? ' با عنوان ' + it.t : ''}؛ ${now ? 'از ' + TL.yearShort(it.s) + ' بر سر کار است' : durTxt(it.s, it.e) + ' بر سر کار بود'}.`;
+    if (type === 'event') {
+      const g = TL.eventGeo ? TL.eventGeo(it) : null;
+      return `رویدادی در زمینهٔ ${(TL.KIND[it.k] || TL.KIND.pol).n} در ${g && g[2] ? g[2] : regN(it.r)}${it.y2 ? ` که ${durTxt(it.y, it.y2)} به درازا کشید` : ''}.`;
+    }
+    const g = TL.personGeo ? TL.personGeo(it) : null;
+    return `${TL.PKIND[it.k] || 'چهره‌ای'} از ${g && g[2] ? g[2] : regN(it.r)}${now ? '' : ` که ${durTxt(it.s, it.e)} زیست`}.`;
+  }
+  // n items spread across a list, so a long dynasty shows its first, middle and last rulers, not only the first ones
+  const spread = (l, n) => l.length <= n ? l : Array.from({ length: n }, (_, i) => l[Math.round(i * (l.length - 1) / (n - 1))]);
+  const bySpan = (p, q) => p.s - q.s;
+  const evIn = (r, a, b, ex) => TL.events.filter(e => e !== ex && e.r === r && over(e.y, e.y2 || e.y, a, b))
+    .sort((p, q) => q.w - p.w || p.y - q.y).slice(0, 6).sort((p, q) => p.y - q.y);
+  const pplIn = (test, a, b, ex) => spread(TL.people.filter(p => p !== ex && test(p.r) && over(p.s, p.e, a, b)).sort(bySpan), 6);
+  const polIn = (r, a, b, n) => TL.polities.filter(p => p.r === r && p.k !== 'culture' && over(p.s, p.e, a, b)).sort((p, q) => (p.lv || 3) - (q.lv || 3) || bySpan(p, q)).slice(0, n);
+  // a titled list of clickable rows, the same rows as the lists below the card
+  const relSec = (title, list, type) => list.length ? `<div class="more-h">${esc(title)}</div>` +
+    list.map(x => rowHTML(x, type, x.n, type === 'event' ? TL.yearShort(x.y) : TL.spanLabel(x.s, x.e, x.a))).join('') : '';
+
+  // «بیشتر بدانید»: what the dataset already links to this item (rulers, events, people, neighbours in time)
+  function moreHTML(it, type) {
+    if (type === 'polity') {
+      const ch = TL.links.find(c => c.includes(it.id)), i = ch ? ch.indexOf(it.id) : -1;
+      const rs = TL.rulers.filter(r => r.pid === it.id).sort(bySpan);
+      return relSec(rs.length > 8 ? `فرمانروایان (گزیده از ${TL.fa(rs.length)} تن)` : 'فرمانروایان', spread(rs, 8), 'ruler') +
+        relSec('پیش و پس از آن', ch ? [ch[i - 1], ch[i + 1]].map(id => TL.polityById[id]).filter(Boolean) : [], 'polity') +
+        relSec(`رویدادهای مهم ${regN(it.r)} در این دوره`, evIn(it.r, it.s, it.e), 'event') +
+        relSec(`چهره‌های ${regN(it.r)} در این دوره`, pplIn(r => r === it.r, it.s, it.e), 'person');
+    }
+    if (type === 'ruler') {
+      const p = TL.polityById[it.pid] || {}, rs = TL.rulers.filter(r => r.pid === it.pid).sort(bySpan), i = rs.indexOf(it);
+      return relSec('دودمان / حکومت', p.n ? [p] : [], 'polity') +
+        relSec('فرمانروای پیشین و پسین', [rs[i - 1], rs[i + 1]].filter(Boolean), 'ruler') +
+        relSec(`رویدادهای ${regN(p.r)} در دوران فرمانروایی`, evIn(p.r, it.s, it.e), 'event') +
+        relSec(`چهره‌های ${regN(p.r)} در این دوران`, pplIn(r => r === p.r, it.s, it.e), 'person');
+    }
+    if (type === 'event') {
+      const a = it.y, b = it.y2 || it.y, evs = TL.events.filter(e => e.r === it.r).sort((p, q) => p.y - q.y), i = evs.indexOf(it);
+      const rs = TL.rulers.filter(r => (TL.polityById[r.pid] || {}).r === it.r && over(r.s, r.e, a, b)).sort(bySpan).slice(0, 6);
+      return relSec(`حکومت‌های ${regN(it.r)} در آن زمان`, polIn(it.r, a, b, 4), 'polity') +
+        relSec('فرمانروایان آن زمان', rs, 'ruler') +
+        relSec('رویداد پیشین و پسین در همین سرزمین', [evs[i - 1], evs[i + 1]].filter(Boolean), 'event') +
+        relSec(`چهره‌های ${regN(it.r)} در آن زمان`, pplIn(r => r === it.r, a, b), 'person');
+    }
+    return relSec(`حکومت‌های ${regN(it.r)} در روزگار او`, polIn(it.r, it.s, it.e, 5), 'polity') +
+      relSec(`رویدادهای ${regN(it.r)} در روزگار او`, evIn(it.r, it.s, it.e), 'event') +
+      relSec(`هم‌روزگاران در ${regN(it.r)}`, pplIn(r => r === it.r, it.s, it.e, it), 'person') +
+      relSec('هم‌روزگاران در دیگر سرزمین‌ها', pplIn(r => r !== it.r, it.s, it.e, it), 'person');
+  }
+
   function featuredHTML() {
     if (!S.focus) return '';
     const { item: it, type } = S.focus;
@@ -482,25 +545,27 @@
       const maxA = it.maxA || 0;
       meta += it.cap ? `<span>مرکز: <b>${esc(it.cap)}</b></span>` : '';
       meta += maxA >= 0.4 ? `<span>بیشینهٔ قلمرو: <b>${TL.fa(maxA.toFixed(1))} میلیون کیلومتر مربع</b></span>` : '';
-      meta += `<span>مدت: <b>${TL.fa(TL.duration(it.s, Math.min(it.e, TL.NOW)))} سال</b></span>`;
-    } else if (type === 'person' || type === 'ruler') {
-      const g = type === 'person' && TL.personGeo ? TL.personGeo(it) : null;
-      if (g && g[2]) meta += `<div class="feat-meta"><span>زادگاه: <b>${esc(g[2])}</b></span></div>`;
-      const cont = TL.people.filter(p => p !== it && over(p.s, p.e, it.s, it.e)).slice(0, 6);
-      if (cont.length) {
-        meta += `<div class="feat-cont"><b>هم‌روزگاران نامدار:</b>${cont.map(p => esc(p.n)).join(' · ')}</div>`;
-      }
-    } else if (type === 'event' && TL.eventGeo) {
+      meta += `<span>مدت: <b>${durTxt(it.s, it.e)}</b></span>`;
+    } else if (type === 'ruler') {
+      meta += `<span>مدت فرمانروایی: <b>${durTxt(it.s, it.e)}</b></span>`;
+    } else if (type === 'person') {
+      const g = TL.personGeo ? TL.personGeo(it) : null;
+      if (g && g[2]) meta += `<span>زادگاه: <b>${esc(g[2])}</b></span>`;
+      if (it.e < TL.NOW) meta += `<span>عمر: <b>${durTxt(it.s, it.e)}</b></span>`;
+    } else if (TL.eventGeo) {
       const g = TL.eventGeo(it);
-      if (g && g[2]) meta = `<div class="feat-meta"><span>مکان: <b>${esc(g[2])}</b></span></div>`;
+      if (g && g[2]) meta += `<span>مکان: <b>${esc(g[2])}</b></span>`;
     }
+    const [one, rest] = it.d ? splitD(it.d) : [autoLine(it, type), ''];
+    const more = (rest ? `<p class="feat-d">${esc(rest)}</p>` : '') + (it.m ? `<p class="feat-d">${esc(it.m)}</p>` : '') + moreHTML(it, type);
     return `<div class="feat-card" style="--c:${col || 'var(--gold)'}">
       <div class="feat-k"><span>${esc(kindLbl)}</span><button type="button" class="feat-x" id="clearFocus" title="پاک‌کردن انتخاب">×</button></div>
       <div class="feat-n"><span>${esc(it.n)}</span></div>
       ${it.en ? `<div class="feat-en">${esc(it.en)}</div>` : ''}
       <div class="feat-yr">${itemYears(it, type)}</div>
-      ${it.d ? `<p class="feat-d">${esc(it.d)}</p>` : ''}
-      ${meta ? (type === 'polity' ? `<div class="feat-meta">${meta}</div>` : meta) : ''}
+      <p class="feat-d feat-one">${esc(one)}</p>
+      ${meta ? `<div class="feat-meta">${meta}</div>` : ''}
+      ${more ? `<details class="feat-more"${moreOpen ? ' open' : ''}><summary>بیشتر بدانید</summary>${more}</details>` : ''}
     </div>`;
   }
 
